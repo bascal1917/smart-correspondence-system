@@ -1,0 +1,53 @@
+
+====================================================================
+دليل تنصيب وتشغيل نظام إدارة الصادر والوارد الذكي (Windows)
+رابط المستودع: [https://github.com/bascal1917/smart-correspondence-system](https://github.com/bascal1917/smart-correspondence-system)
+====================================================================
+
+1. تثبيت الأدوات الأساسية (Python و Git) على Windows جديد:
+افتح نافذة PowerShell ونفّذ الأمرين التاليين:
+winget install --id Python.Python.3.11 -e --source winget
+winget install --id Git.Git -e --source winget
+
+(ملاحظة مهمة: بعد انتهاء التثبيت، أغلق نافذة PowerShell وافتح نافذة جديدة ليتعرف النظام على الأوامر).
+
+--------------------------------------------------------------------
+
+2. تنزيل المشروع من GitHub:
+في نافذة PowerShell الجديدة، انتقل للمجلد المطلوب ونفّذ:
+git clone [https://github.com/bascal1917/smart-correspondence-system.git](https://github.com/bascal1917/smart-correspondence-system.git)
+cd smart-correspondence-system
+
+--------------------------------------------------------------------
+
+3. إنشاء بيئة بايثون الافتراضية وتثبيت المكتبات:
+python -m venv venv
+venv\Scripts\activate
+
+(إذا ظهرت رسالة منع السكربتات في PowerShell، نفّذ أولاً:
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+ثم أعد كتابة: venv\Scripts\activate)
+
+تثبيت المكتبات:
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+
+--------------------------------------------------------------------
+
+4. تشغيل الخادم المحلي:
+python -m uvicorn app.main:app --reload --app-dir .
+
+--------------------------------------------------------------------
+
+5. فتح النظام وضبط مفتاح الذكاء الاصطناعي (API Key):
+- افتح المتصفح على الرابط: [http://127.0.0.1:8000]
+- انتقل إلى تبويب (إعدادات الموديل) في الأعلى.
+- اختر المزود المناسب (مثلاً OpenRouter مع الموديل المجاني openrouter/free أو Groq أو Gemini).
+- أدخل مفتاح الـ API Key الخاص بك واضغط (حفظ الإعدادات).
+
+--------------------------------------------------------------------
+
+6. إعادة التشغيل في المرات القادمة:
+افتح PowerShell داخل مجلد المشروع ونفّذ:
+venv\Scripts\activate
+python -m uvicorn app.main:app --reload --app-dir .
