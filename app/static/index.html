@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة الصادر والوارد الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800">
+
+    <!-- الشريط العلوي -->
+    <nav class="bg-slate-900 text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-4 flex flex-wrap justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <span class="bg-emerald-500 text-white px-3 py-1 rounded-lg font-bold text-lg">AI</span>
+                <div>
+                    <h1 class="text-xl font-bold">نظام إدارة الصادر والوارد الذكي</h1>
+                    <p class="text-xs text-slate-400">مدعوم بتقنية الرؤية الحاسوبية (Vision AI) لقراءة الوثائق العربية</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-sm">
+                <button onclick="switchTab('incoming-new')" id="tab-incoming-new" class="tab-btn bg-emerald-600 px-4 py-2 rounded-lg font-semibold">وارد جديد (Vision)</button>
+                <button onclick="switchTab('incoming-list')" id="tab-incoming-list" class="tab-btn bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg">سجل الوارد</button>
+                <button onclick="switchTab('outgoing')" id="tab-outgoing" class="tab-btn bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg">إدارة الصادر والربط</button>
+                <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn bg-slate-800 hover:bg-slate-700 px-4 py-2 rounded-lg">إعدادات الموديل</button>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+
+        <!-- القسم 1: تسجيل كتاب وارد جديد + التحقق البصري -->
+        <section id="sec-incoming-new" class="tab-section">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 mb-6">
+                <h2 class="text-lg font-bold mb-3 text-slate-800">1. رفع الكتاب الوارد الممسوح ضوئياً (PDF متعدد الصفحات أو صورة JPG/PNG)</h2>
+                <div class="flex flex-wrap items-center gap-4">
+                    <input type="file" id="docFile" accept=".pdf,.jpg,.jpeg,.png" class="block w-full max-w-md text-sm text-slate-600 file:ml-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 border border-slate-300 rounded-lg p-1.5">
+                    <button onclick="analyzeDocument()" id="btnAnalyze" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-lg shadow-sm transition">
+                        قراءة واستخراج البيانات بالذكاء الاصطناعي
+                    </button>
+                    <span id="loadingSpinner" class="hidden text-emerald-700 font-semibold animate-pulse">جاري تحليل الوثيقة بصرياً... يرجى الانتظار</span>
+                </div>
+            </div>
+
+            <!-- منطقة المراجعة جنباً إلى جنب -->
+            <div id="reviewContainer" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-col">
+                    <h3 class="font-bold text-slate-700 mb-3 border-b pb-2">معاينة الكتاب الأصلي (للتدقيق البصري)</h3>
+                    <div id="previewBox" class="flex-1 bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center min-h-[550px]"></div>
+                </div>
+
+                <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                    <h3 class="font-bold text-slate-700 mb-4 border-b pb-2">2. مراجعة البيانات المستخرجة وإحالة الكتاب</h3>
+                    <form id="incomingForm" onsubmit="saveIncomingLetter(event)" class="space-y-4">
+                        <input type="hidden" id="f_file_path">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold mb-1">رقم الكتاب *</label>
+                                <input type="text" id="f_letter_number" required class="w-full border border-slate-300 rounded-lg p-2.5">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold mb-1">تاريخ الكتاب *</label>
+                                <input type="text" id="f_letter_date" required class="w-full border border-slate-300 rounded-lg p-2.5">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">الجهة المرسلة (الترويسة) *</label>
+                            <input type="text" id="f_sender_entity" required class="w-full border border-slate-300 rounded-lg p-2.5">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">الجهة المخاطبة *</label>
+                            <input type="text" id="f_recipient_entity" required class="w-full border border-slate-300 rounded-lg p-2.5">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">ملخص الكتاب *</label>
+                            <textarea id="f_summary" rows="3" required class="w-full border border-slate-300 rounded-lg p-2.5"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">النص الكامل المستخرج (لأغراض البحث النصي)</label>
+                            <textarea id="f_full_text" rows="3" class="w-full border border-slate-300 rounded-lg p-2 text-xs bg-slate-50"></textarea>
+                        </div>
+                        <div class="bg-amber-50 border border-amber-200 p-4 rounded-lg space-y-3">
+                            <h4 class="font-bold text-amber-900 text-sm">بيانات الإحالة والمتابعة (التنبيهات الذكية)</h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold mb-1">القسم المحال إليه</label>
+                                    <select id="f_department_id" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white"></select>
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold mb-1">الموظف المسؤول</label>
+                                    <input type="text" id="f_assigned_employee" placeholder="اسم الموظف" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold mb-1">مهلة الإجابة (أيام)</label>
+                                    <input type="number" id="f_sla_days" value="3" min="1" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                                </div>
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 rounded-lg shadow transition">
+                            اعتماد وحفظ الكتاب الوارد في السجل
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- القسم 2: سجل الكتب الواردة والبحث في النص الكامل -->
+        <section id="sec-incoming-list" class="tab-section hidden">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+                    <h2 class="text-lg font-bold">سجل الكتب الواردة والبحث الشامل</h2>
+                    <input type="text" id="searchInput" onkeyup="loadIncomingLetters()" placeholder="ابحث برقم الكتاب، الجهة، أو أي كلمة داخل النص..." class="w-full md:w-96 border border-slate-300 rounded-lg px-4 py-2 text-sm">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-right border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b">
+                                <th class="p-3">رقم الكتاب</th>
+                                <th class="p-3">التاريخ</th>
+                                <th class="p-3">الجهة المرسلة</th>
+                                <th class="p-3">الملخص</th>
+                                <th class="p-3">القسم / الموظف</th>
+                                <th class="p-3">الحالة / الرد الصادر</th>
+                                <th class="p-3">المرفق</th>
+                            </tr>
+                        </thead>
+                        <tbody id="incomingTableBody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- القسم 3: إدارة الكتب الصادرة وربطها بالوارد -->
+        <section id="sec-outgoing" class="tab-section hidden space-y-6">
+            <!-- نموذج إصدار كتاب صادر جديد -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold mb-4 text-slate-800">إصدار كتاب صادر جديد وربطه بكتاب وارد</h2>
+                <form onsubmit="saveOutgoingLetter(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">رقم الصادر *</label>
+                            <input type="text" id="o_number" required class="w-full border border-slate-300 rounded-lg p-2.5 font-bold text-blue-700">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">تاريخ الإصدار *</label>
+                            <input type="date" id="o_date" required class="w-full border border-slate-300 rounded-lg p-2.5">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">رداً على الكتاب الوارد (اختياري)</label>
+                            <select id="o_related_incoming" onchange="onSelectIncomingForReply()" class="w-full border border-slate-300 rounded-lg p-2.5 bg-blue-50 text-sm">
+                                <option value="">-- كتاب صادر مستقل (ليس رداً) --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">الجهة المرسل إليها *</label>
+                            <input type="text" id="o_recipient" required placeholder="اسم الوزارة أو الجهة المخاطبة" class="w-full border border-slate-300 rounded-lg p-2.5">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">موضوع الكتاب الصادر *</label>
+                            <input type="text" id="o_subject" required placeholder="م/ ..." class="w-full border border-slate-300 rounded-lg p-2.5">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">ملخص / متن الكتاب الصادر</label>
+                            <textarea id="o_summary" rows="2" class="w-full border border-slate-300 rounded-lg p-2"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold mb-1">إرفاق نسخة الكتاب الصادر (PDF أو صورة - اختياري)</label>
+                            <input type="file" id="o_file" accept=".pdf,.jpg,.jpeg,.png" class="block w-full text-sm text-slate-600 border border-slate-300 rounded-lg p-2">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white font-bold px-6 py-2.5 rounded-lg shadow transition">
+                        إصدار وحفظ الكتاب الصادر
+                    </button>
+                </form>
+            </div>
+
+            <!-- جدول الكتب الصادرة -->
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <div class="flex flex-wrap justify-between items-center gap-4 mb-4">
+                    <h3 class="text-lg font-bold">سجل الكتب الصادرة</h3>
+                    <input type="text" id="outgoingSearchInput" onkeyup="loadOutgoingLetters()" placeholder="ابحث في الصادر..." class="w-full md:w-80 border border-slate-300 rounded-lg px-4 py-2 text-sm">
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-right border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b">
+                                <th class="p-3">رقم الصادر</th>
+                                <th class="p-3">تاريخ الإصدار</th>
+                                <th class="p-3">الجهة المرسل إليها</th>
+                                <th class="p-3">الموضوع</th>
+                                <th class="p-3">مرتبط بالكتاب الوارد</th>
+                                <th class="p-3">المرفق</th>
+                            </tr>
+                        </thead>
+                        <tbody id="outgoingTableBody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- القسم 4: إعدادات اختيار الموديل (مجاني / مدفوع) -->
+        <section id="sec-settings" class="tab-section hidden">
+            <div class="max-w-2xl mx-auto bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <h2 class="text-lg font-bold mb-2">إعدادات مزود الذكاء الاصطناعي (Vision AI)</h2>
+                <p class="text-sm text-slate-500 mb-6">يمكنك التبديل بمرونة بين الخيارات المجانية أونلاين أو المدفوعة حسب ميزانية المؤسسة.</p>
+                
+                <form onsubmit="saveSettings(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">المزود (Provider)</label>
+                        <select id="s_provider" onchange="updateModelPresets()" class="w-full border border-slate-300 rounded-lg p-2.5 bg-white">
+                            <option value="gemini">Google Gemini (مجاني أونلاين - موصى به)</option>
+                            <option value="openrouter">OpenRouter (يدعم الموديلات المجانية والمدفوعة)</option>
+                            <option value="groq">Groq Cloud (مجاني وسريع جداً)</option>
+                            <option value="openai">OpenAI (مدفوع - GPT-4o)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">اسم الموديل (Model Name)</label>
+                        <input type="text" id="s_model_name" required class="w-full border border-slate-300 rounded-lg p-2.5 text-left" dir="ltr">
+                        <p id="modelHint" class="text-xs text-slate-500 mt-1"></p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">مفتاح API Key (اتركه فارغاً للإبقاء على المفتاح المحفوظ حالياً)</label>
+                        <input type="password" id="s_api_key" placeholder="أدخل مفتاح API الجديد هنا..." class="w-full border border-slate-300 rounded-lg p-2.5 text-left" dir="ltr">
+                        <p id="currentKeyInfo" class="text-xs text-emerald-600 mt-1"></p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-semibold mb-1">المهلة الافتراضية للإجابة على الكتب (بالأيام)</label>
+                        <input type="number" id="s_sla_days" value="3" min="1" class="w-full border border-slate-300 rounded-lg p-2.5">
+                    </div>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-lg">حفظ الإعدادات</button>
+                </form>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        let cachedIncomingLetters = [];
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.tab-btn').forEach(el => {
+                el.classList.remove('bg-emerald-600', 'font-semibold');
+                el.classList.add('bg-slate-800');
+            });
+            document.getElementById('sec-' + tabName).classList.remove('hidden');
+            const activeBtn = document.getElementById('tab-' + tabName);
+            activeBtn.classList.remove('bg-slate-800');
+            activeBtn.classList.add('bg-emerald-600', 'font-semibold');
+
+            if (tabName === 'incoming-list') loadIncomingLetters();
+            if (tabName === 'outgoing') initOutgoingTab();
+            if (tabName === 'settings') loadSettings();
+        }
+
+        async function loadDepartments() {
+            const res = await fetch('/api/departments');
+            const depts = await res.json();
+            const select = document.getElementById('f_department_id');
+            select.innerHTML = depts.map(d => `<option value="${d.id}">${d.name}</option>`).join('');
+        }
+
+        async function analyzeDocument() {
+            const fileInput = document.getElementById('docFile');
+            if (!fileInput.files.length) {
+                alert('يرجى اختيار ملف الكتاب أولاً');
+                return;
+            }
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+
+            document.getElementById('loadingSpinner').classList.remove('hidden');
+            document.getElementById('btnAnalyze').disabled = true;
+
+            try {
+                const res = await fetch('/api/extract-preview', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.detail || 'حدث خطأ أثناء القراءة');
+
+                const ext = data.extracted_data;
+                document.getElementById('f_file_path').value = data.file_path;
+                document.getElementById('f_letter_number').value = ext.letter_number || '';
+                document.getElementById('f_letter_date').value = ext.letter_date || '';
+                document.getElementById('f_sender_entity').value = ext.sender_entity || '';
+                document.getElementById('f_recipient_entity').value = ext.recipient_entity || '';
+                document.getElementById('f_summary').value = ext.summary || '';
+                document.getElementById('f_full_text').value = ext.full_text || '';
+
+                const previewBox = document.getElementById('previewBox');
+                if (data.file_path.toLowerCase().endsWith('.pdf')) {
+                    previewBox.innerHTML = `<iframe src="${data.file_path}" class="w-full h-[600px] border-0"></iframe>`;
+                } else {
+                    previewBox.innerHTML = `<img src="${data.file_path}" class="max-h-[600px] w-auto object-contain rounded shadow">`;
+                }
+
+                document.getElementById('reviewContainer').classList.remove('hidden');
+            } catch (err) {
+                alert('تنبيه: ' + err.message);
+            } finally {
+                document.getElementById('loadingSpinner').classList.add('hidden');
+                document.getElementById('btnAnalyze').disabled = false;
+            }
+        }
+
+        async function saveIncomingLetter(e) {
+            e.preventDefault();
+            const payload = {
+                letter_number: document.getElementById('f_letter_number').value,
+                letter_date: document.getElementById('f_letter_date').value,
+                sender_entity: document.getElementById('f_sender_entity').value,
+                recipient_entity: document.getElementById('f_recipient_entity').value,
+                summary: document.getElementById('f_summary').value,
+                full_text: document.getElementById('f_full_text').value,
+                file_path: document.getElementById('f_file_path').value,
+                department_id: parseInt(document.getElementById('f_department_id').value),
+                assigned_employee: document.getElementById('f_assigned_employee').value,
+                sla_days: parseInt(document.getElementById('f_sla_days').value)
+            };
+
+            const res = await fetch('/api/incoming', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                alert('تم حفظ الكتاب الوارد وإحالته بنجاح!');
+                document.getElementById('reviewContainer').classList.add('hidden');
+                document.getElementById('docFile').value = '';
+                switchTab('incoming-list');
+            }
+        }
+
+        async function loadIncomingLetters() {
+            const q = document.getElementById('searchInput').value;
+            const res = await fetch('/api/incoming?q=' + encodeURIComponent(q));
+            const letters = await res.json();
+            const tbody = document.getElementById('incomingTableBody');
+            tbody.innerHTML = letters.map(l => {
+                let statusBadge = l.status === 'answered'
+                    ? `<span class="bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full text-xs font-bold">تم الرد (${l.replies.join(', ')})</span>`
+                    : `<span class="bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-semibold">قيد الإجراء (حتى ${l.due_date})</span>`;
+
+                return `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-emerald-700">${l.letter_number}</td>
+                    <td class="p-3">${l.letter_date}</td>
+                    <td class="p-3">${l.sender_entity}</td>
+                    <td class="p-3 max-w-xs truncate" title="${l.summary}">${l.summary}</td>
+                    <td class="p-3"><div class="font-semibold">${l.department_name}</div><div class="text-xs text-slate-500">${l.assigned_employee}</div></td>
+                    <td class="p-3">${statusBadge}</td>
+                    <td class="p-3"><a href="${l.file_path}" target="_blank" class="text-blue-600 underline text-xs">عرض الملف</a></td>
+                </tr>`;
+            }).join('');
+        }
+
+        // --- دوال الصادر والربط ---
+
+        async function initOutgoingTab() {
+            const numRes = await fetch('/api/outgoing/next-number');
+            const numData = await numRes.json();
+            document.getElementById('o_number').value = numData.suggested_number;
+            document.getElementById('o_date').value = numData.today_date;
+
+            const incRes = await fetch('/api/incoming');
+            cachedIncomingLetters = await incRes.json();
+            const select = document.getElementById('o_related_incoming');
+            select.innerHTML = `<option value="">-- كتاب صادر مستقل (ليس رداً) --</option>` +
+                cachedIncomingLetters.map(l => `<option value="${l.id}">وارد رقم (${l.letter_number}) - ${l.sender_entity}</option>`).join('');
+
+            loadOutgoingLetters();
+        }
+
+        function onSelectIncomingForReply() {
+            const incId = document.getElementById('o_related_incoming').value;
+            if (!incId) return;
+            const found = cachedIncomingLetters.find(l => l.id == incId);
+            if (found) {
+                document.getElementById('o_recipient').value = found.sender_entity;
+                document.getElementById('o_subject').value = `إجابة على كتابكم المرقم (${found.letter_number}) في ${found.letter_date}`;
+            }
+        }
+
+        async function saveOutgoingLetter(e) {
+            e.preventDefault();
+            let uploadedPath = "";
+            const fileInput = document.getElementById('o_file');
+            if (fileInput.files.length > 0) {
+                const fd = new FormData();
+                fd.append('file', fileInput.files[0]);
+                const upRes = await fetch('/api/upload-file', { method: 'POST', body: fd });
+                if (upRes.ok) {
+                    const upData = await upRes.json();
+                    uploadedPath = upData.file_path;
+                }
+            }
+
+            const relId = document.getElementById('o_related_incoming').value;
+            const payload = {
+                outgoing_number: document.getElementById('o_number').value,
+                outgoing_date: document.getElementById('o_date').value,
+                recipient_entity: document.getElementById('o_recipient').value,
+                subject: document.getElementById('o_subject').value,
+                summary: document.getElementById('o_summary').value,
+                file_path: uploadedPath,
+                related_incoming_id: relId ? parseInt(relId) : null
+            };
+
+            const res = await fetch('/api/outgoing', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+            if (!res.ok) {
+                alert('خطأ: ' + (data.detail || 'تعذر حفظ الصادر'));
+                return;
+            }
+
+            alert('تم إصدار الكتاب الصادر وربطه بنجاح!');
+            document.getElementById('o_recipient').value = '';
+            document.getElementById('o_subject').value = '';
+            document.getElementById('o_summary').value = '';
+            document.getElementById('o_file').value = '';
+            initOutgoingTab();
+        }
+
+        async function loadOutgoingLetters() {
+            const q = document.getElementById('outgoingSearchInput').value;
+            const res = await fetch('/api/outgoing?q=' + encodeURIComponent(q));
+            const letters = await res.json();
+            const tbody = document.getElementById('outgoingTableBody');
+            tbody.innerHTML = letters.map(o => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-blue-700">${o.outgoing_number}</td>
+                    <td class="p-3">${o.outgoing_date}</td>
+                    <td class="p-3">${o.recipient_entity}</td>
+                    <td class="p-3">${o.subject}</td>
+                    <td class="p-3">${o.related_incoming_number ? `<span class="bg-blue-100 text-blue-800 px-2 py-0.5 rounded text-xs font-semibold">رد على وارد (${o.related_incoming_number})</span>` : '<span class="text-slate-400 text-xs">صادر مستقل</span>'}</td>
+                    <td class="p-3">${o.file_path ? `<a href="${o.file_path}" target="_blank" class="text-blue-600 underline text-xs">عرض المرفق</a>` : '-'}</td>
+                </tr>
+            `).join('');
+        }
+
+        function updateModelPresets() {
+            const provider = document.getElementById('s_provider').value;
+            const modelInput = document.getElementById('s_model_name');
+            const hint = document.getElementById('modelHint');
+            if (provider === 'gemini') {
+                modelInput.value = 'gemini-2.5-flash';
+                hint.innerText = 'مقترح مجاني: gemini-2.5-flash أو gemini-2.5-flash-lite';
+            } else if (provider === 'openrouter') {
+                modelInput.value = 'google/gemini-2.5-flash';
+                hint.innerText = 'مقترح: google/gemini-2.5-flash أو qwen/qwen2.5-vl-72b-instruct:free';
+            } else if (provider === 'groq') {
+                modelInput.value = 'meta-llama/llama-4-scout-17b-16e-instruct';
+                hint.innerText = 'مقترح مجاني سريع: meta-llama/llama-4-scout-17b-16e-instruct';
+            } else if (provider === 'openai') {
+                modelInput.value = 'gpt-4o-mini';
+                hint.innerText = 'مقترح مدفوع: gpt-4o-mini أو gpt-4o';
+            }
+        }
+
+        async function loadSettings() {
+            const res = await fetch('/api/settings');
+            const s = await res.json();
+            document.getElementById('s_provider').value = s.provider;
+            document.getElementById('s_model_name').value = s.model_name;
+            document.getElementById('s_sla_days').value = s.default_sla_days;
+            document.getElementById('f_sla_days').value = s.default_sla_days;
+            document.getElementById('currentKeyInfo').innerText = s.has_api_key ? `المفتاح الحالي محفوظ (${s.api_key_masked})` : 'لا يوجد مفتاح API محفوظ بعد';
+        }
+
+        async function saveSettings(e) {
+            e.preventDefault();
+            const payload = {
+                provider: document.getElementById('s_provider').value,
+                model_name: document.getElementById('s_model_name').value,
+                api_key: document.getElementById('s_api_key').value,
+                default_sla_days: parseInt(document.getElementById('s_sla_days').value)
+            };
+            const res = await fetch('/api/settings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (res.ok) {
+                alert('تم حفظ إعدادات الموديل بنجاح!');
+                document.getElementById('s_api_key').value = '';
+                loadSettings();
+            }
+        }
+
+        loadDepartments();
+        loadSettings();
+    </script>
+</body>
+</html>
